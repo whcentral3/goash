@@ -147,7 +147,7 @@ const brand = x => (x.logo?.startsWith('data:image/') ? `<img src="${esc(x.logo)
 document.addEventListener('input', e => { if (e.target.classList.contains('num')) e.target.value = raw(e.target.value) ? fmt(raw(e.target.value)) : ''; });
 
 function loginView(daftar) {
-  const anak = () => `<div class="grid anak">${field('Nama anak','anak','','text','required')}${field('Kelas','kelas','','text','required')}</div>`;
+  const anak = () => `<div class="grid anak"><div>${field('Nama anak','anak','','text','required autocomplete="off" placeholder="Ketik minimal 3 huruf"')}<input type="hidden" name="sid"><div class="dd" hidden></div></div>${field('Kelas','kelas','','text','required')}</div>`;
   $('#root').innerHTML = `<form class="login brand ${daftar ? 'wide' : ''}">${brand(pub)}<h1>${daftar ? 'Daftar wali murid' : 'Masuk'}</h1>
   ${daftar ? field('Nama wali','nama','','text','required') + field('No. HP','hp','','tel','required') : ''}
   ${field('Username','username','','text','required')}${field('Password','password','','password','required')}
@@ -158,13 +158,37 @@ function loginView(daftar) {
   if (daftar) {
     picker(f, undefined, pub);
     $('#more').onclick = () => $('#kids').insertAdjacentHTML('beforeend', anak());
+    let timer;
+    $('#kids').oninput = e => {
+      if (e.target.name !== 'anak') return;
+      const row = e.target.closest('.anak'), sid = row.querySelector('[name=sid]'), kelas = row.querySelector('[name=kelas]'), dd = row.querySelector('.dd');
+      if (sid.value) { sid.value = kelas.value = ''; kelas.readOnly = false; }
+      clearTimeout(timer); dd.hidden = true;
+      const nama = e.target.value.trim();
+      if (nama.length < 3) return;
+      timer = setTimeout(async () => {
+        const hit = await api('cariSiswa', {nama}).catch(() => []);
+        if (e.target.value.trim() !== nama) return;
+        dd.innerHTML = hit.map(x => `<button type="button" class="alt" data-id="${esc(x.id)}" data-nama="${esc(x.nama)}" data-kelas="${esc(x.kelas)}">${esc(x.nama)}, kelas ${esc(x.kelas)}</button>`).join('');
+        dd.hidden = !hit.length;
+      }, 400);
+    };
+    $('#kids').onclick = e => {
+      const b = e.target.closest('[data-id]'); if (!b) return;
+      e.preventDefault();
+      const row = b.closest('.anak'), kelas = row.querySelector('[name=kelas]');
+      row.querySelector('[name=sid]').value = b.dataset.id;
+      row.querySelector('[name=anak]').value = b.dataset.nama;
+      kelas.value = b.dataset.kelas; kelas.readOnly = true;
+      row.querySelector('.dd').hidden = true;
+    };
   }
   f.onsubmit = e => { e.preventDefault(); run(async () => {
     const d = values(f);
     if (daftar) {
       if (!point) throw Error('Tandai lokasi rumah di peta');
-      d.siswa = [...document.querySelectorAll('.anak')].map(x => ({nama:x.querySelector('[name=anak]').value, kelas:x.querySelector('[name=kelas]').value}));
-      await api('daftar', {...d, ...point}); say('Akun dibuat, silakan masuk'); return loginView();
+      d.siswa = [...document.querySelectorAll('.anak')].map(x => ({id:x.querySelector('[name=sid]').value, nama:x.querySelector('[name=anak]').value, kelas:x.querySelector('[name=kelas]').value}));
+      await api('daftar', {...d, ...point}); say('Akun dibuat, tunggu verifikasi sekolah'); return loginView();
     }
     token = (await api('login', d)).token; sessionStorage.setItem('goash', token); await load(); shell();
   }, e.submitter); };
