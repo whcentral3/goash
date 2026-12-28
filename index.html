@@ -7,32 +7,44 @@
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
 <link href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
-:root{--ink:#14233b;--road:#0f766e;--bus:#f5b301;--bg:#f3f6f8;--line:#dde4ea}
-*{box-sizing:border-box}body{margin:0;font:14px/1.5 'Plus Jakarta Sans',system-ui,sans-serif;background:var(--bg);color:var(--ink)}
-h1{font-size:22px;font-weight:800;margin:0 0 16px}
-input,select,textarea,button{font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:8px;width:100%;background:#fff;color:var(--ink)}
+:root{--ink:#14233b;--road:#0f766e;--bus:#f5b301;--bg:#f3f6f8;--card:#fff;--line:#dde4ea;--side:#14233b;color-scheme:light}
+:root[data-theme=dark]{--ink:#e6edf5;--bg:#0d1520;--card:#162232;--line:#2b3b50;--side:#111b29;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 'Plus Jakarta Sans',system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+h1{font-size:18px;margin:0;flex:1}h2{font-size:15px;margin:0;margin-right:auto}
+input,select,button{font:inherit;padding:8px 11px;border:1px solid var(--line);border-radius:8px;width:100%;background:var(--card);color:var(--ink)}
 button{width:auto;background:var(--road);border-color:var(--road);color:#fff;font-weight:600;cursor:pointer}
-button.alt{background:#fff;color:var(--ink);border-color:var(--line)}button.warn{background:#b42318;border-color:#b42318}button:disabled{opacity:.5}
-:focus-visible{outline:3px solid var(--bus)}label{display:block;font-weight:600;margin-bottom:12px}
-.login{max-width:380px;margin:8vh auto;padding:28px;background:#fff;border-radius:16px;border-top:8px solid var(--bus)}
+button.alt{background:var(--card);color:var(--ink);border-color:var(--line)}button.warn{background:#b42318;border-color:#b42318}button:disabled{opacity:.5}
+:focus-visible{outline:3px solid var(--bus)}label{display:block;font-weight:600;margin-bottom:8px}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.login{max-width:380px;margin:8vh auto;padding:28px;background:var(--card);border-radius:16px;border-top:8px solid var(--bus)}
 .login button{width:100%;margin-top:6px}
 #app{display:flex;min-height:100vh}
-aside{width:240px;background:var(--ink);color:#fff;padding:18px;flex:none}
-aside button{display:block;width:100%;text-align:left;background:none;border:0;margin-top:4px}
-aside button.on{background:var(--bus);color:var(--ink)}
-.brand img,.login img{width:52px;height:52px;object-fit:contain;border-radius:10px}.brand b{display:block;font-size:20px}
-main{flex:1;padding:24px;min-width:0}
-.box{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px}
-.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
-.stat{border-left:5px solid var(--bus)}.stat b{display:block;font-size:26px}
-.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}
-th,td{padding:10px;border-bottom:1px solid var(--line);text-align:left}td button,td select{padding:5px 9px;width:auto;margin-right:4px}
-.tag{padding:3px 10px;border-radius:99px;background:#eef2f6;font-weight:600}.Jalan{background:var(--bus)}.Selesai{background:#c9f0dd}.Batal{background:#fde2e0}
-#map{height:360px;border-radius:12px;margin-bottom:12px;z-index:0}
-#msg{position:fixed;right:16px;bottom:16px;max-width:320px;background:var(--ink);color:#fff;padding:12px 16px;border-radius:10px;z-index:999}
+aside{width:232px;background:var(--side);color:#fff;padding:16px 10px;position:sticky;top:0;height:100vh;overflow:auto;flex:none}
+aside .brand{padding:0 8px 14px}nav button{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:none;border:0;margin-top:2px}
+nav button.on{background:var(--bus);color:#14233b}
+.brand img,.login img{width:48px;height:48px;object-fit:contain;border-radius:10px}.brand b{display:block;font-size:19px}
+.col{flex:1;min-width:0}header{display:flex;gap:8px;align-items:center;padding:10px 18px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:500}
+header button{padding:7px}.av{width:34px;height:34px;border-radius:50%;background:var(--bus);color:#14233b;display:grid;place-items:center;font-weight:800}
+.who{line-height:1.2}.who small{display:block;opacity:.7}main{padding:16px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+.stat{border-left:4px solid var(--bus)}.stat b{display:block;font-size:24px}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}.bar input{width:220px}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:13px}
+th,td{padding:4px 8px;border-bottom:1px solid var(--line);text-align:left}th{background:var(--bg)}
+td button,td select{padding:2px 8px;width:auto;margin-right:4px}a{color:var(--road)}
+.tag{padding:1px 9px;border-radius:99px;background:var(--bg);font-weight:600}.Jalan{background:var(--bus);color:#14233b}.Selesai{background:#c9f0dd;color:#14233b}.Batal{background:#fde2e0;color:#14233b}
+.dd{max-height:180px;overflow:auto}.dd button{display:block;width:100%;text-align:left}
+#map{height:340px;border-radius:12px;margin-bottom:10px;z-index:0}
+#msg{position:fixed;right:16px;bottom:90px;max-width:320px;background:#14233b;color:#fff;padding:12px 16px;border-radius:10px;z-index:999}
 [hidden]{display:none!important}
-@media(max-width:760px){#app{display:block}aside{width:100%;padding:12px}nav{display:flex;overflow-x:auto}aside nav button{width:auto;white-space:nowrap}main{padding:14px}}
+@media(max-width:760px){
+aside{position:fixed;top:auto;bottom:0;left:0;width:100%;height:auto;padding:4px 4px calc(4px + env(safe-area-inset-bottom));z-index:600}
+aside .brand{display:none}nav{display:flex;overflow-x:auto}
+nav button{flex:1 0 76px;flex-direction:column;gap:3px;font-size:11px;text-align:center;justify-content:flex-start;padding:7px 4px}
+nav svg{width:28px;height:28px}main{padding:10px 10px 100px}header{padding:8px 10px}.who{display:none}.bar input{width:100%}}
 </style>
 </head>
 <body>
@@ -45,6 +57,34 @@ const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const fmt = n => Number(n || 0).toLocaleString('id-ID');
 const raw = s => s.replace(/\D/g, '');
+const ICON = {dashboard:'M3 11l9-8 9 8v10h-6v-6H9v6H3z', order:'M12 5v14M5 12h14', orders:'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
+  map:'M12 21s7-6 7-12a7 7 0 10-14 0c0 6 7 12 7 12zM12 11a2 2 0 100-4 2 2 0 000 4', siswa:'M2 9l10-5 10 5-10 5zM6 11v5c3 3 9 3 12 0v-5',
+  users:'M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2M9 11a4 4 0 100-8 4 4 0 000 8M22 21v-2a4 4 0 00-3-4', tarif:'M3 6h18v12H3zM12 15a3 3 0 100-6 3 3 0 000 6',
+  settings:'M4 6h16M4 12h16M4 18h16M9 4v4M15 10v4M8 16v4', akses:'M5 11h14v10H5zM8 11V7a4 4 0 018 0v4', out:'M9 21H4V3h5M16 17l5-5-5-5M21 12H9',
+  moon:'M21 13A9 9 0 1111 3a7 7 0 0010 10z', sun:'M12 17a5 5 0 100-10 5 5 0 000 10M12 1v2M12 21v2M4 4l2 2M18 18l2 2M1 12h2M21 12h2M4 20l2-2M18 6l2-2'};
+const icon = k => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg>`;
+let q = '', sheet;
+function theme(t) { document.documentElement.dataset.theme = t; try { localStorage.setItem('goash_theme', t); } catch (e) {} const b = $('#mode'); if (b) b.innerHTML = icon(t === 'dark' ? 'sun' : 'moon'); }
+try { theme(localStorage.getItem('goash_theme') || 'light'); } catch (e) {}
+// cols: [judul, nilai(baris) untuk export, html(baris) opsional]; nilai null = tidak diexport
+function grid(title, cols, rows) {
+  sheet = {title, cols, rows};
+  return `<div class="box"><div class="bar"><h2>${title} (${fmt(rows.length)})</h2><input id="q" type="search" placeholder="Cari data" aria-label="Cari data" value="${esc(q)}"><button type="button" class="alt" id="xls">Export Excel</button></div>
+  <div class="scroll"><table><thead><tr>${cols.map(c => `<th>${c[0]}`).join('')}</thead><tbody>${rows.map(r => `<tr>${cols.map(c => `<td>${c[2] ? c[2](r) : esc(c[1](r))}`).join('')}`).join('') || `<tr><td colspan="${cols.length}">Belum ada data.`}</tbody></table></div></div>`;
+}
+function bindGrid() {
+  if (!$('#q')) return;
+  const filter = () => { q = $('#q').value; document.querySelectorAll('tbody tr').forEach(tr => tr.hidden = !tr.textContent.toLowerCase().includes(q.toLowerCase())); };
+  $('#q').oninput = filter; filter();
+  $('#xls').onclick = () => run(async () => {
+    const cols = sheet.cols.filter(c => c[1]), key = q.toLowerCase();
+    const data = sheet.rows.map(r => cols.map(c => c[1](r))).filter(v => v.join(' ').toLowerCase().includes(key));
+    const ws = XLSX.utils.aoa_to_sheet([cols.map(c => c[0]), ...data]);
+    Object.values(ws).forEach(c => { if (c && c.t === 'n' && Number.isInteger(c.v)) c.z = '#,##0'; });
+    ws['!cols'] = cols.map(() => ({wch:18}));
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Data'); XLSX.writeFile(wb, sheet.title + '.xlsx');
+  });
+}
 let token = sessionStorage.getItem('goash'), S, page = 'dashboard', pub = {appName:'Go-Ash'}, map, layer, watch, lastSent = 0, point, quoted, logo;
 
 async function api(action, data) {
@@ -77,26 +117,33 @@ function logout() { token = S = null; sessionStorage.removeItem('goash'); if (wa
 async function load() { S = await api('data'); document.title = S.set.appName; track(); }
 
 function shell() {
-  $('#root').innerHTML = `<div id="app"><aside><div class="brand">${brand(S.set)}</div><p>${esc(S.me.nama)} (${S.me.role})</p><nav>${
-    S.menu.filter(m => m.aktif && m.roles.includes(S.me.role)).map(m => `<button data-p="${m.key}">${esc(m.label)}</button>`).join('')
-  }<button id="out">Keluar</button></nav></aside><main></main></div>`;
-  document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { page = b.dataset.p; render(); });
-  $('#out').onclick = logout; render();
+  $('#root').innerHTML = `<div id="app"><aside><div class="brand">${brand(S.set)}</div><nav>${
+    S.menu.filter(m => m.aktif && m.roles.includes(S.me.role)).map(m => `<button data-p="${m.key}">${icon(m.key)}<span>${esc(m.label)}</span></button>`).join('')
+  }</nav></aside><div class="col"><header><h1></h1><button class="alt" id="mode" aria-label="Mode gelap atau terang"></button>
+  <span class="av">${esc(S.me.nama[0])}</span><span class="who">${esc(S.me.nama)}<small>${esc(S.me.role)}, aktif</small></span>
+  <button class="alt" id="out" aria-label="Keluar" title="Keluar">${icon('out')}</button></header><main></main></div></div>`;
+  document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { page = b.dataset.p; q = ''; render(); });
+  $('#out').onclick = logout;
+  $('#mode').onclick = () => theme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+  theme(document.documentElement.dataset.theme || 'light'); render();
 }
 
 function table(list) {
-  if (!list.length) return '<div class="box">Belum ada order.</div>';
   const r = S.me.role, kantor = r === 'admin' || r === 'cs';
   const btn = (o, a, t, c = '') => `<button class="${c}" data-id="${esc(o.id)}" data-a="${a}">${t}</button>`;
-  return `<div class="box scroll"><table><tr><th>Order<th>Siswa<th>Rute<th>Jarak<th>Tarif<th>Driver<th>Status<th>Aksi</tr>${list.map(o => {
+  const aksi = o => {
     const open = o.status === 'Menunggu' || o.status === 'Ditugaskan';
     let a = '';
-    if (kantor && open) a += `<select data-dr="${esc(o.id)}"><option value="">Pilih driver</option>${opts(S.drivers.map(d => [d.id,d.nama]), o.driverId)}</select>`;
+    if (kantor && open) a += `<select data-dr="${esc(o.id)}" aria-label="Driver"><option value="">Pilih driver</option>${opts(S.drivers.map(d => [d.id,d.nama]), o.driverId)}</select>`;
     if (r === 'driver') a += o.status === 'Menunggu' ? btn(o,'ambil','Ambil') : o.status === 'Ditugaskan' ? btn(o,'jalan','Mulai jalan') : '';
     if (o.status === 'Jalan' && (kantor || r === 'driver')) a += btn(o,'selesai','Selesai');
     if ((open && o.ortuId === S.me.id) || (kantor && !['Selesai','Batal'].includes(o.status))) a += btn(o,'batal','Batalkan','warn');
-    return `<tr><td>${esc(o.tanggal)}<br>${esc(o.jenis)}<td>${esc(o.siswa)}<br>${esc(o.ortu)} ${esc(o.hp)}<td>${esc(o.alamat)}<br><a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${Number(o.lat)},${Number(o.lng)}">Buka lokasi</a><td>${fmt(o.km)} km<td>Rp ${fmt(o.tarif)}<td>${esc(o.driver || '-')}<td><span class="tag ${esc(o.status)}">${esc(o.status)}</span><td>${a}`;
-  }).join('')}</table></div>`;
+    return a;
+  };
+  return grid('Data Order', [['Tanggal',o => o.tanggal],['Jenis',o => o.jenis],['Siswa',o => o.siswa],['Wali',o => o.ortu],['HP',o => o.hp],
+    ['Alamat',o => o.alamat, o => `<a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${Number(o.lat)},${Number(o.lng)}">${esc(o.alamat)}</a>`],
+    ['Jarak (km)',o => +o.km, o => fmt(o.km)],['Tarif (Rp)',o => +o.tarif, o => fmt(o.tarif)],['Driver',o => o.driver || '-'],
+    ['Status',o => o.status, o => `<span class="tag ${esc(o.status)}">${esc(o.status)}</span>`],['Aksi',null,aksi]], list);
 }
 function bindTable() {
   const act = (data, el) => run(async () => { await api('status', data); await load(); render(); }, el);
@@ -141,21 +188,28 @@ const views = {
     const omzet = S.orders.filter(o => o.status === 'Selesai').reduce((t,o) => t + +o.tarif, 0);
     return `<div class="grid">${[['Menunggu',n('Menunggu')],['Dalam perjalanan',n('Jalan')],['Selesai',n('Selesai')],['Nilai order selesai','Rp ' + fmt(omzet)]]
       .map(([t,v]) => `<div class="box stat">${t}<b>${typeof v === 'number' ? fmt(v) : v}</b></div>`).join('')}</div>
-      <div class="box">Order Berangkat ditutup pukul ${esc(S.set.batasBerangkat)}, Pulang pukul ${esc(S.set.batasPulang)} WIB.</div>`;
+      <div class="box">Order Berangkat ditutup pukul ${esc(S.set.batasBerangkat)}, Pulang pukul ${esc(S.set.batasPulang)} WIB.</div>
+      ${S.online.length ? `<div class="box"><h2>Pengguna aktif (${S.online.length})</h2>${S.online.map(n => `<span class="tag">${esc(n)}</span> `).join('')}</div>` : ''}`;
   },
   order() {
     const d = new Date(Date.now() + 25200000).toISOString().slice(0,10);
     return `<form class="box" id="f"><div class="grid"><label>Jenis<select name="jenis"><option value="Berangkat">Berangkat (rumah ke sekolah)</option><option value="Pulang">Pulang (sekolah ke rumah)</option></select></label>
-    ${field('Tanggal','tanggal',d,'date',`min="${d}" required`)}${field('Nama siswa','siswa','','text','required')}${field('Alamat rumah','alamat','','text','required')}</div>
+    ${field('Tanggal','tanggal',d,'date',`min="${d}" required`)}<label>Nama siswa<input id="cari" placeholder="Ketik nama atau kelas" autocomplete="off"><input type="hidden" name="siswaId"><div class="dd" id="dd" hidden></div></label>${field('Alamat rumah','alamat','','text','required')}</div>
     <p>Ketuk peta untuk menandai rumah, atau <button type="button" class="alt" id="gps">pakai lokasi saya</button></p><div id="map"></div>
     <p id="fare"></p><button type="button" class="alt" id="cek">Cek tarif</button> <button>Pesan driver</button></form>`;
   },
   orders: () => table(S.orders),
   map: () => '<div class="box"><div id="map"></div><div id="info"></div></div>',
-  users: () => `<form class="box grid" id="f"><input type="hidden" name="id">${field('Nama','nama')}${field('Username','username')}${field('No. HP','hp','','tel')}${field('Password (kosongkan jika tetap)','password','','password')}
+  siswa: () => `<form class="box" id="f"><div class="grid"><input type="hidden" name="id">${field('NIS','nis')}${field('Nama siswa','nama','','text','required')}${field('Kelas','kelas','','text','required')}${field('Alamat rumah','alamat')}
+    ${S.me.role === 'pelanggan' ? '' : `<label>Wali murid<select name="ortuId">${opts([['','Belum ditentukan'], ...S.wali.map(u => [u.id,u.nama])])}</select></label>`}
+    <label>Status<select name="aktif">${opts([['1','Aktif'],['0','Nonaktif']])}</select></label></div><button>Simpan siswa</button></form>` +
+    grid('Data Siswa', [['NIS',x => x.nis],['Nama',x => x.nama],['Kelas',x => x.kelas],['Wali',x => S.wali.find(u => u.id === x.ortuId)?.nama || (x.ortuId === S.me.id ? S.me.nama : '-')],
+      ['Alamat',x => x.alamat],['Status',x => x.aktif === '1' ? 'Aktif' : 'Nonaktif'],['Aksi',null,x => `<button type="button" data-e="${S.students.indexOf(x)}">Ubah</button>`]], S.students),
+  users: () => `<form class="box" id="f"><div class="grid"><input type="hidden" name="id">${field('Nama','nama')}${field('Username','username')}${field('No. HP','hp','','tel')}${field('Password (kosongkan jika tetap)','password','','password')}
     <label>Peran<select name="role">${opts((S.me.role === 'admin' ? ['pelanggan','driver','cs','staf','admin'] : ['pelanggan','driver']).map(r => [r,r]))}</select></label>
-    <label>Status<select name="aktif">${opts([['1','Aktif'],['0','Nonaktif']])}</select></label><button>Simpan pengguna</button></form>
-    <div class="box scroll"><table><tr><th>Nama<th>Username<th>Peran<th>HP<th>Status<th></tr>${S.users.map((u,i) => `<tr><td>${esc(u.nama)}<td>${esc(u.username)}<td>${esc(u.role)}<td>${esc(u.hp)}<td>${u.aktif === '1' ? 'Aktif' : 'Nonaktif'}<td><button data-u="${i}">Ubah</button>`).join('')}</table></div>`,
+    <label>Status<select name="aktif">${opts([['1','Aktif'],['0','Nonaktif']])}</select></label></div><button>Simpan pengguna</button></form>` +
+    grid('Data Pengguna', [['Nama',u => u.nama],['Username',u => u.username],['Peran',u => u.role],['HP',u => u.hp],['Status',u => u.aktif === '1' ? 'Aktif' : 'Nonaktif'],
+      ['Aksi',null,u => `<button type="button" data-e="${S.users.indexOf(u)}">Ubah</button>`]], S.users),
   tarif: () => `<form class="box" id="f">${field('Km awal (jarak dasar)','kmAwal',S.set.kmAwal,'number','min="0" step="0.1" required')}${money('Tarif km awal (Rp)','tarifAwal',S.set.tarifAwal)}${money('Tarif tiap km berikutnya (Rp)','tarifLanjut',S.set.tarifLanjut)}<button>Simpan tarif</button></form>`,
   settings: () => `<form class="box" id="f">${field('Nama aplikasi','appName',S.set.appName)}${field('Nama lembaga','lembaga',S.set.lembaga)}<label>Logo<input type="file" id="logo" accept="image/*"></label>
     ${field('Latitude sekolah','sekolahLat',S.set.sekolahLat,'number','step="any" required')}${field('Longitude sekolah','sekolahLng',S.set.sekolahLng,'number','step="any" required')}
@@ -166,14 +220,15 @@ const views = {
 function render() {
   if (!views[page] || !S.menu.some(m => m.key === page && m.aktif && m.roles.includes(S.me.role))) page = 'dashboard';
   map?.remove(); map = null;
-  $('main').innerHTML = `<h1>${esc(S.menu.find(m => m.key === page)?.label)}</h1>` + views[page]();
+  $('h1').textContent = S.menu.find(m => m.key === page)?.label || '';
+  $('main').innerHTML = views[page]();
   document.querySelectorAll('[data-p]').forEach(b => b.className = b.dataset.p === page ? 'on' : '');
-  bindTable();
+  bindTable(); bindGrid();
   if (page === 'map') { makeMap(); drawDrivers(); }
   if (page === 'order') bindOrder();
-  document.querySelectorAll('[data-u]').forEach(b => b.onclick = () => {
-    const u = S.users[b.dataset.u];
-    ['id','nama','username','hp','role','aktif'].forEach(k => $('#f').elements[k].value = u[k]);
+  document.querySelectorAll('[data-e]').forEach(b => b.onclick = () => {
+    const row = (page === 'siswa' ? S.students : S.users)[b.dataset.e];
+    [...$('#f').elements].forEach(el => { if (el.name) el.value = row[el.name] ?? ''; });
     scrollTo(0,0);
   });
   if ($('#logo')) { logo = undefined; $('#logo').onchange = e => run(async () => {
@@ -181,7 +236,7 @@ function render() {
     const c = Object.assign(document.createElement('canvas'), {width:img.width*k, height:img.height*k});
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); logo = c.toDataURL('image/png');
   }); }
-  const action = {users:'userSave', tarif:'tarif', settings:'settings', akses:'menu'}[page];
+  const action = {siswa:'siswaSave', users:'userSave', tarif:'tarif', settings:'settings', akses:'menu'}[page];
   if (action) $('#f').onsubmit = e => { e.preventDefault(); run(async () => {
     const d = page === 'akses' ? {menu:[...document.querySelectorAll('[data-k]')].map(tr => ({key:tr.dataset.k, label:tr.querySelector('.lbl').value,
       aktif:tr.querySelector('.on').checked, roles:[...tr.querySelectorAll('[value]:checked[type=checkbox]')].map(x => x.value)}))} : values(e.target);
@@ -195,6 +250,20 @@ function bindOrder() {
   const set = p => { point = {lat:p.lat, lng:p.lng}; pin?.remove(); pin = L.circleMarker(p, {color:'#b42318', radius:10}).addTo(map); reset(); };
   map.on('click', e => set(e.latlng));
   f.elements.jenis.onchange = reset;
+  const list = () => {
+    const key = $('#cari').value.toLowerCase();
+    const hit = S.students.filter(x => x.aktif === '1' && (x.nama + ' ' + x.kelas + ' ' + x.nis).toLowerCase().includes(key)).slice(0, 30);
+    $('#dd').hidden = false;
+    $('#dd').innerHTML = hit.map(x => `<button type="button" class="alt" data-s="${esc(x.id)}">${esc(x.nama)}, kelas ${esc(x.kelas)}</button>`).join('') || 'Siswa tidak ditemukan. Tambahkan di menu Data Siswa.';
+  };
+  $('#cari').onfocus = list;
+  $('#cari').oninput = () => { f.elements.siswaId.value = ''; list(); };
+  $('#dd').onclick = e => {
+    e.preventDefault();
+    const x = S.students.find(y => y.id === e.target.dataset.s); if (!x) return;
+    f.elements.siswaId.value = x.id; $('#cari').value = x.nama; f.elements.alamat.value = x.alamat; $('#dd').hidden = true;
+    if (x.lat) { const at = {lat:+x.lat, lng:+x.lng}; set(at); map.setView(at, 15); }
+  };
   $('#gps').onclick = () => navigator.geolocation.getCurrentPosition(p => { const at = {lat:p.coords.latitude, lng:p.coords.longitude}; set(at); map.setView(at, 16); }, () => say('Lokasi tidak bisa dibaca, ketuk peta saja'));
   const quote = async () => {
     if (!point) throw Error('Tandai rumah di peta');
@@ -215,7 +284,7 @@ setInterval(async () => {
   try {
     await load();
     if (page === 'map' && map) drawDrivers();
-    else if (['orders','dashboard'].includes(page) && document.activeElement.tagName !== 'SELECT' && !document.body.textContent.includes('Yakin batal?')) render();
+    else if (['orders','dashboard'].includes(page) && !['SELECT','INPUT'].includes(document.activeElement.tagName) && !document.body.textContent.includes('Yakin batal?')) render();
   } catch (e) {}
   busy = false;
 }, 10000);
