@@ -36,6 +36,8 @@ header button{padding:7px}.av{width:34px;height:34px;border-radius:50%;backgroun
 th,td{padding:4px 8px;border-bottom:1px solid var(--line);text-align:left}th{background:var(--bg)}
 td button,td select{padding:2px 8px;width:auto;margin-right:4px}a{color:var(--road)}
 .tag{padding:1px 9px;border-radius:99px;background:var(--bg);font-weight:600}.Jalan{background:var(--bus);color:#14233b}.Selesai{background:#c9f0dd;color:#14233b}.Batal{background:#fde2e0;color:#14233b}
+.sub{margin-left:18px}
+.matrix input[type=checkbox]{width:18px;height:18px}.matrix input[type=number]{width:70px}
 .dd{max-height:180px;overflow:auto}.dd button{display:block;width:100%;text-align:left}
 #map{height:340px;border-radius:12px;margin-bottom:10px;z-index:0}
 #msg{position:fixed;right:16px;bottom:90px;max-width:320px;background:#14233b;color:#fff;padding:12px 16px;border-radius:10px;z-index:999}
@@ -44,7 +46,9 @@ td button,td select{padding:2px 8px;width:auto;margin-right:4px}a{color:var(--ro
 aside{position:fixed;top:auto;bottom:0;left:0;width:100%;height:auto;padding:4px 4px calc(4px + env(safe-area-inset-bottom));z-index:600}
 aside .brand{display:none}nav{display:flex;overflow-x:auto}
 nav button{flex:1 0 76px;flex-direction:column;gap:3px;font-size:11px;text-align:center;justify-content:flex-start;padding:7px 4px}
-nav svg{width:28px;height:28px}main{padding:10px 10px 100px}header{padding:8px 10px}.who{display:none}.bar input{width:100%}}
+nav svg{width:28px;height:28px}
+nav>div{display:flex;flex:1 0 76px}
+.sub{position:fixed;left:8px;right:8px;bottom:calc(86px + env(safe-area-inset-bottom));margin:0;padding:8px;background:var(--side);border-radius:14px}main{padding:10px 10px 100px}header{padding:8px 10px}.who{display:none}.bar input{width:100%}}
 </style>
 </head>
 <body>
@@ -57,7 +61,12 @@ const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const fmt = n => Number(n || 0).toLocaleString('id-ID');
 const raw = s => s.replace(/\D/g, '');
-const ICON = {dashboard:'M3 11l9-8 9 8v10h-6v-6H9v6H3z', order:'M12 5v14M5 12h14', orders:'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
+const GROUPS = {master:['Master',['siswa','users','tarif']], setting:['Setting',['settings','akses']]};
+const ROLES = ['admin','cs','staf','driver','pelanggan'];
+const can = (k,l='v') => S.menu.some(m => m.key === k && m.aktif && (m.akses[S.me.role] || '').includes(l));
+let draft, role = 'admin';
+const ICON = {master:'M4 6c0-4 16-4 16 0s-16 4-16 0v12c0 4 16 4 16 0V6M4 12c0 4 16 4 16 0',
+  setting:'M12 16a4 4 0 100-8 4 4 0 000 8M12 2v4M12 18v4M2 12h4M18 12h4M5 5l3 3M16 16l3 3M5 19l3-3M16 8l3-3',dashboard:'M3 11l9-8 9 8v10h-6v-6H9v6H3z', order:'M12 5v14M5 12h14', orders:'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
   map:'M12 21s7-6 7-12a7 7 0 10-14 0c0 6 7 12 7 12zM12 11a2 2 0 100-4 2 2 0 000 4', siswa:'M2 9l10-5 10 5-10 5zM6 11v5c3 3 9 3 12 0v-5',
   users:'M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2M9 11a4 4 0 100-8 4 4 0 000 8M22 21v-2a4 4 0 00-3-4', tarif:'M3 6h18v12H3zM12 15a3 3 0 100-6 3 3 0 000 6',
   settings:'M4 6h16M4 12h16M4 18h16M9 4v4M15 10v4M8 16v4', akses:'M5 11h14v10H5zM8 11V7a4 4 0 018 0v4', out:'M9 21H4V3h5M16 17l5-5-5-5M21 12H9',
@@ -116,13 +125,27 @@ function loginView(daftar) {
 function logout() { token = S = null; sessionStorage.removeItem('goash'); if (watch != null) navigator.geolocation.clearWatch(watch); watch = null; loginView(); }
 async function load() { S = await api('data'); document.title = S.set.appName; track(); }
 
+function closeSub() { document.querySelectorAll('.sub').forEach(x => x.hidden = true); }
+const hapusBtn = (jenis, x) => can(jenis,'d') ? `<button type="button" class="warn" data-h="${jenis}" data-id="${esc(x.id)}">Hapus</button>` : '';
+const ubahBtn = (menu, i) => can(menu,'e') ? `<button type="button" data-e="${i}">Ubah</button>` : '';
 function shell() {
-  $('#root').innerHTML = `<div id="app"><aside><div class="brand">${brand(S.set)}</div><nav>${
-    S.menu.filter(m => m.aktif && m.roles.includes(S.me.role)).map(m => `<button data-p="${m.key}">${icon(m.key)}<span>${esc(m.label)}</span></button>`).join('')
-  }</nav></aside><div class="col"><header><h1></h1><button class="alt" id="mode" aria-label="Mode gelap atau terang"></button>
+  const item = m => `<button data-p="${m.key}">${icon(m.key)}<span>${esc(m.label)}</span></button>`;
+  const list = S.menu.filter(m => can(m.key)).sort((a,b) => a.urut - b.urut), done = [];
+  const nav = list.map(m => {
+    const g = Object.keys(GROUPS).find(k => GROUPS[k][1].includes(m.key));
+    if (!g) return item(m);
+    if (done.includes(g)) return '';
+    done.push(g);
+    return `<div><button data-g="${g}" aria-expanded="false">${icon(g)}<span>${GROUPS[g][0]} ▾</span></button><div class="sub" hidden>${list.filter(x => GROUPS[g][1].includes(x.key)).map(item).join('')}</div></div>`;
+  }).join('');
+  $('#root').innerHTML = `<div id="app"><aside><div class="brand">${brand(S.set)}</div><nav>${nav}</nav></aside><div class="col"><header><h1></h1><button class="alt" id="mode" aria-label="Mode gelap atau terang"></button>
   <span class="av">${esc(S.me.nama[0])}</span><span class="who">${esc(S.me.nama)}<small>${esc(S.me.role)}, aktif</small></span>
   <button class="alt" id="out" aria-label="Keluar" title="Keluar">${icon('out')}</button></header><main></main></div></div>`;
-  document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { page = b.dataset.p; q = ''; render(); });
+  document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { page = b.dataset.p; q = ''; if (innerWidth <= 760) closeSub(); render(); });
+  document.querySelectorAll('[data-g]').forEach(b => b.onclick = () => {
+    const open = b.nextElementSibling.hidden; closeSub();
+    b.nextElementSibling.hidden = !open; b.setAttribute('aria-expanded', open);
+  });
   $('#out').onclick = logout;
   $('#mode').onclick = () => theme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
   theme(document.documentElement.dataset.theme || 'light'); render();
@@ -134,11 +157,12 @@ function table(list) {
   const aksi = o => {
     const open = o.status === 'Menunggu' || o.status === 'Ditugaskan';
     let a = '';
+    if (!can('orders','e')) return hapusBtn('orders', o);
     if (kantor && open) a += `<select data-dr="${esc(o.id)}" aria-label="Driver"><option value="">Pilih driver</option>${opts(S.drivers.map(d => [d.id,d.nama]), o.driverId)}</select>`;
     if (r === 'driver') a += o.status === 'Menunggu' ? btn(o,'ambil','Ambil') : o.status === 'Ditugaskan' ? btn(o,'jalan','Mulai jalan') : '';
     if (o.status === 'Jalan' && (kantor || r === 'driver')) a += btn(o,'selesai','Selesai');
     if ((open && o.ortuId === S.me.id) || (kantor && !['Selesai','Batal'].includes(o.status))) a += btn(o,'batal','Batalkan','warn');
-    return a;
+    return a + hapusBtn('orders', o);
   };
   return grid('Data Order', [['Tanggal',o => o.tanggal],['Jenis',o => o.jenis],['Siswa',o => o.siswa],['Wali',o => o.ortu],['HP',o => o.hp],
     ['Alamat',o => o.alamat, o => `<a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${Number(o.lat)},${Number(o.lng)}">${esc(o.alamat)}</a>`],
@@ -150,6 +174,10 @@ function bindTable() {
   document.querySelectorAll('[data-a]').forEach(b => b.onclick = () => {
     if (b.dataset.a === 'batal' && b.textContent !== 'Yakin batal?') return b.textContent = 'Yakin batal?';
     act({id:b.dataset.id, aksi:b.dataset.a}, b);
+  });
+  document.querySelectorAll('[data-h]').forEach(b => b.onclick = () => {
+    if (b.textContent !== 'Yakin hapus?') return b.textContent = 'Yakin hapus?';
+    run(async () => { await api('hapus', {jenis:b.dataset.h, id:b.dataset.id}); await load(); render(); say('Data dihapus'); }, b);
   });
   document.querySelectorAll('[data-dr]').forEach(s => s.onchange = () => s.value && act({id:s.dataset.dr, aksi:'tugaskan', driverId:s.value}, s));
 }
@@ -204,26 +232,48 @@ const views = {
     ${S.me.role === 'pelanggan' ? '' : `<label>Wali murid<select name="ortuId">${opts([['','Belum ditentukan'], ...S.wali.map(u => [u.id,u.nama])])}</select></label>`}
     <label>Status<select name="aktif">${opts([['1','Aktif'],['0','Nonaktif']])}</select></label></div><button>Simpan siswa</button></form>` +
     grid('Data Siswa', [['NIS',x => x.nis],['Nama',x => x.nama],['Kelas',x => x.kelas],['Wali',x => S.wali.find(u => u.id === x.ortuId)?.nama || (x.ortuId === S.me.id ? S.me.nama : '-')],
-      ['Alamat',x => x.alamat],['Status',x => x.aktif === '1' ? 'Aktif' : 'Nonaktif'],['Aksi',null,x => `<button type="button" data-e="${S.students.indexOf(x)}">Ubah</button>`]], S.students),
+      ['Alamat',x => x.alamat],['Status',x => x.aktif === '1' ? 'Aktif' : 'Nonaktif'],['Aksi',null,x => ubahBtn('siswa', S.students.indexOf(x)) + hapusBtn('siswa', x)]], S.students),
   users: () => `<form class="box" id="f"><div class="grid"><input type="hidden" name="id">${field('Nama','nama')}${field('Username','username')}${field('No. HP','hp','','tel')}${field('Password (kosongkan jika tetap)','password','','password')}
     <label>Peran<select name="role">${opts((S.me.role === 'admin' ? ['pelanggan','driver','cs','staf','admin'] : ['pelanggan','driver']).map(r => [r,r]))}</select></label>
     <label>Status<select name="aktif">${opts([['1','Aktif'],['0','Nonaktif']])}</select></label></div><button>Simpan pengguna</button></form>` +
     grid('Data Pengguna', [['Nama',u => u.nama],['Username',u => u.username],['Peran',u => u.role],['HP',u => u.hp],['Status',u => u.aktif === '1' ? 'Aktif' : 'Nonaktif'],
-      ['Aksi',null,u => `<button type="button" data-e="${S.users.indexOf(u)}">Ubah</button>`]], S.users),
+      ['Aksi',null,u => ubahBtn('users', S.users.indexOf(u)) + hapusBtn('users', u)]], S.users),
   tarif: () => `<form class="box" id="f">${field('Km awal (jarak dasar)','kmAwal',S.set.kmAwal,'number','min="0" step="0.1" required')}${money('Tarif km awal (Rp)','tarifAwal',S.set.tarifAwal)}${money('Tarif tiap km berikutnya (Rp)','tarifLanjut',S.set.tarifLanjut)}<button>Simpan tarif</button></form>`,
   settings: () => `<form class="box" id="f">${field('Nama aplikasi','appName',S.set.appName)}${field('Nama lembaga','lembaga',S.set.lembaga)}<label>Logo<input type="file" id="logo" accept="image/*"></label>
     ${field('Latitude sekolah','sekolahLat',S.set.sekolahLat,'number','step="any" required')}${field('Longitude sekolah','sekolahLng',S.set.sekolahLng,'number','step="any" required')}
     ${field('Batas order Berangkat','batasBerangkat',S.set.batasBerangkat,'time','required')}${field('Batas order Pulang','batasPulang',S.set.batasPulang,'time','required')}<button>Simpan pengaturan</button></form>`,
-  akses: () => `<form id="f"><div class="box scroll"><table><tr><th>Nama menu<th>Aktif${['admin','cs','staf','driver','pelanggan'].map(r => `<th>${r}`).join('')}</tr>${S.menu.map(m => `<tr data-k="${m.key}"><td><input class="lbl" value="${esc(m.label)}" aria-label="Nama menu"><td><input type="checkbox" class="on" ${m.aktif ? 'checked' : ''}>${['admin','cs','staf','driver','pelanggan'].map(r => `<td><input type="checkbox" value="${r}" aria-label="${r}" ${m.roles.includes(r) ? 'checked' : ''}>`).join('')}`).join('')}</table></div><button>Simpan hak akses</button></form>`
+  akses: () => {
+    draft = JSON.parse(JSON.stringify(S.menu)).sort((a,b) => a.urut - b.urut);
+    return `<form id="f"><div class="box"><label>Atur hak akses untuk role<select id="role">${opts(ROLES.map(r => [r,r]), role)}</select></label><div class="scroll" id="matrix"></div></div><button>Simpan hak akses</button></form>`;
+  }
 };
 
+// kolom yang berlaku per menu
+const BOLEH = {dashboard:'v', order:'va', orders:'ved', map:'v', siswa:'vaed', users:'vaed', tarif:'ve', settings:'ve', akses:'ve'};
+function matrix() {
+  $('#matrix').innerHTML = `<table class="matrix"><tr><th>Urutan<th>Nama menu<th>Aktif<th>View<th>Add<th>Edit<th>Delete</tr>${draft.map((m,i) => `<tr data-i="${i}">
+    <td><input type="number" data-f="urut" value="${m.urut}" aria-label="Urutan"><td><input data-f="label" value="${esc(m.label)}" aria-label="Nama menu">
+    <td><input type="checkbox" data-f="aktif" aria-label="Aktif" ${m.aktif ? 'checked' : ''}>${[...'vaed'].map(l => `<td>${BOLEH[m.key].includes(l) ? `<input type="checkbox" data-l="${l}" aria-label="${l}" ${(m.akses[role] || '').includes(l) ? 'checked' : ''}>` : '-'}`).join('')}`).join('')}</table>`;
+  $('#matrix').onchange = e => {
+    const el = e.target, m = draft[el.closest('tr').dataset.i], l = el.dataset.l;
+    if (!l) return m[el.dataset.f] = el.type === 'checkbox' ? el.checked : el.value;
+    let v = (m.akses[role] || '').replace(l, '') + (el.checked ? l : '');
+    if (l === 'v' && !el.checked) v = '';
+    else if (v && !v.includes('v')) v += 'v';
+    m.akses[role] = v; matrix();
+  };
+}
 function render() {
-  if (!views[page] || !S.menu.some(m => m.key === page && m.aktif && m.roles.includes(S.me.role))) page = 'dashboard';
+  if (!views[page] || !can(page)) page = 'dashboard';
   map?.remove(); map = null;
   $('h1').textContent = S.menu.find(m => m.key === page)?.label || '';
   $('main').innerHTML = views[page]();
   document.querySelectorAll('[data-p]').forEach(b => b.className = b.dataset.p === page ? 'on' : '');
   bindTable(); bindGrid();
+  if (page === 'akses') { matrix(); $('#role').onchange = e => { role = e.target.value; matrix(); }; }
+  if (['siswa','users'].includes(page) && !can(page,'a') && !can(page,'e')) $('#f').remove();
+  if (['tarif','settings','akses'].includes(page) && !can(page,'e')) $('#f button').remove();
+  document.querySelector(`[data-p="${page}"]`)?.closest('.sub')?.removeAttribute(innerWidth > 760 ? 'hidden' : 'data-x');
   if (page === 'map') { makeMap(); drawDrivers(); }
   if (page === 'order') bindOrder();
   document.querySelectorAll('[data-e]').forEach(b => b.onclick = () => {
@@ -237,9 +287,8 @@ function render() {
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); logo = c.toDataURL('image/png');
   }); }
   const action = {siswa:'siswaSave', users:'userSave', tarif:'tarif', settings:'settings', akses:'menu'}[page];
-  if (action) $('#f').onsubmit = e => { e.preventDefault(); run(async () => {
-    const d = page === 'akses' ? {menu:[...document.querySelectorAll('[data-k]')].map(tr => ({key:tr.dataset.k, label:tr.querySelector('.lbl').value,
-      aktif:tr.querySelector('.on').checked, roles:[...tr.querySelectorAll('[value]:checked[type=checkbox]')].map(x => x.value)}))} : values(e.target);
+  if (action && $('#f')) $('#f').onsubmit = e => { e.preventDefault(); run(async () => {
+    const d = page === 'akses' ? {menu:draft} : values(e.target);
     if (page === 'settings' && logo) d.logo = logo;
     await api(action, d); await load(); shell(); say('Tersimpan');
   }, e.submitter); };
@@ -284,7 +333,7 @@ setInterval(async () => {
   try {
     await load();
     if (page === 'map' && map) drawDrivers();
-    else if (['orders','dashboard'].includes(page) && !['SELECT','INPUT'].includes(document.activeElement.tagName) && !document.body.textContent.includes('Yakin batal?')) render();
+    else if (['orders','dashboard'].includes(page) && !['SELECT','INPUT'].includes(document.activeElement.tagName) && !document.body.textContent.includes('Yakin ')) render();
   } catch (e) {}
   busy = false;
 }, 10000);
