@@ -121,7 +121,7 @@ let token = sessionStorage.getItem('goash'), S, page = 'dashboard', pub = {appNa
 
 async function api(action, data) {
   const r = await fetch(API, {method:'POST', body:JSON.stringify({action, data, token})}).then(r => r.json());
-  if (!r.ok) { if (r.error === 'SESI_HABIS') logout(); throw Error(r.error); }
+  if (!r.ok) { if (r.error === 'SESI_HABIS') { if (token) logout(); else throw Error('Code.gs belum di-deploy versi terbaru'); } throw Error(r.error); }
   return r.data;
 }
 function say(t) { const m = $('#msg'); m.textContent = t; m.hidden = false; clearTimeout(say.t); say.t = setTimeout(() => m.hidden = true, 4000); }
@@ -167,10 +167,11 @@ function loginView(daftar) {
       const nama = e.target.value.trim();
       if (nama.length < 3) return;
       timer = setTimeout(async () => {
-        const hit = await api('cariSiswa', {nama}).catch(() => []);
+        let hit = [], pesan = 'Tidak ada saran untuk nama ini. Lanjutkan ketik manual dan isi kelas.';
+        dd.hidden = false; dd.textContent = 'Mencari...';
+        try { hit = await api('cariSiswa', {nama}); } catch (err) { pesan = 'Pencarian gagal: ' + err.message; }
         if (e.target.value.trim() !== nama) return;
-        dd.innerHTML = hit.map(x => `<button type="button" class="alt" data-id="${esc(x.id)}" data-nama="${esc(x.nama)}" data-kelas="${esc(x.kelas)}">${esc(x.nama)}, kelas ${esc(x.kelas)}</button>`).join('');
-        dd.hidden = !hit.length;
+        dd.innerHTML = hit.map(x => `<button type="button" class="alt" data-id="${esc(x.id)}" data-nama="${esc(x.nama)}" data-kelas="${esc(x.kelas)}">${esc(x.nama)}, kelas ${esc(x.kelas)}</button>`).join('') || esc(pesan);
       }, 400);
     };
     $('#kids').onclick = e => {
