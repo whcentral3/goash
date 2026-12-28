@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Go-Ash</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+:root{--ink:#14233b;--road:#0f766e;--bus:#f5b301;--bg:#f3f6f8;--line:#dde4ea}
+*{box-sizing:border-box}body{margin:0;font:14px/1.5 'Plus Jakarta Sans',system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+h1{font-size:22px;font-weight:800;margin:0 0 16px}
+input,select,textarea,button{font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:8px;width:100%;background:#fff;color:var(--ink)}
+button{width:auto;background:var(--road);border-color:var(--road);color:#fff;font-weight:600;cursor:pointer}
+button.alt{background:#fff;color:var(--ink);border-color:var(--line)}button.warn{background:#b42318;border-color:#b42318}button:disabled{opacity:.5}
+:focus-visible{outline:3px solid var(--bus)}label{display:block;font-weight:600;margin-bottom:12px}
+.login{max-width:380px;margin:8vh auto;padding:28px;background:#fff;border-radius:16px;border-top:8px solid var(--bus)}
+.login button{width:100%;margin-top:6px}
+#app{display:flex;min-height:100vh}
+aside{width:240px;background:var(--ink);color:#fff;padding:18px;flex:none}
+aside button{display:block;width:100%;text-align:left;background:none;border:0;margin-top:4px}
+aside button.on{background:var(--bus);color:var(--ink)}
+.brand img,.login img{width:52px;height:52px;object-fit:contain;border-radius:10px}.brand b{display:block;font-size:20px}
+main{flex:1;padding:24px;min-width:0}
+.box{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+.stat{border-left:5px solid var(--bus)}.stat b{display:block;font-size:26px}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}
+th,td{padding:10px;border-bottom:1px solid var(--line);text-align:left}td button,td select{padding:5px 9px;width:auto;margin-right:4px}
+.tag{padding:3px 10px;border-radius:99px;background:#eef2f6;font-weight:600}.Jalan{background:var(--bus)}.Selesai{background:#c9f0dd}.Batal{background:#fde2e0}
+#map{height:360px;border-radius:12px;margin-bottom:12px;z-index:0}
+#msg{position:fixed;right:16px;bottom:16px;max-width:320px;background:var(--ink);color:#fff;padding:12px 16px;border-radius:10px;z-index:999}
+[hidden]{display:none!important}
+@media(max-width:760px){#app{display:block}aside{width:100%;padding:12px}nav{display:flex;overflow-x:auto}aside nav button{width:auto;white-space:nowrap}main{padding:14px}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div id="msg" role="status" hidden></div>
+<script>
+// GANTI dengan URL Web App Apps Script Anda (berakhiran /exec)
+const API = 'https://script.google.com/macros/s/AKfycbwEm-Nb4BltmTbjcdQctSrsFo3kcmbpeKLSNKm8gaLE4ChwJEwBXhXufMDIAcVPpAwpgQ/exec';
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const fmt = n => Number(n || 0).toLocaleString('id-ID');
+const raw = s => s.replace(/\D/g, '');
+let token = sessionStorage.getItem('goash'), S, page = 'dashboard', pub = {appName:'Go-Ash'}, map, layer, watch, lastSent = 0, point, quoted, logo;
+
+async function api(action, data) {
+  const r = await fetch(API, {method:'POST', body:JSON.stringify({action, data, token})}).then(r => r.json());
+  if (!r.ok) { if (r.error === 'SESI_HABIS') logout(); throw Error(r.error); }
+  return r.data;
+}
+function say(t) { const m = $('#msg'); m.textContent = t; m.hidden = false; clearTimeout(say.t); say.t = setTimeout(() => m.hidden = true, 4000); }
+async function run(fn, el) { if (el) el.disabled = true; try { await fn(); } catch (e) { say(e.message); } if (el) el.disabled = false; }
+const field = (label, name, val = '', type = 'text', extra = '') => `<label>${label}<input name="${name}" type="${type}" value="${esc(val)}" ${extra}></label>`;
+const money = (label, name, val) => field(label, name, fmt(val), 'text', 'class="num" inputmode="numeric"');
+const opts = (list, sel) => list.map(([v,t]) => `<option value="${esc(v)}" ${v === sel ? 'selected' : ''}>${esc(t)}</option>`).join('');
+const values = f => Object.fromEntries([...new FormData(f)].map(([k,v]) => [k, f.elements[k].classList?.contains('num') ? raw(v) : v]));
+const brand = x => (x.logo?.startsWith('data:image/') ? `<img src="${esc(x.logo)}" alt="">` : '') + `<b>${esc(x.appName)}</b>${esc(x.lembaga)}`;
+document.addEventListener('input', e => { if (e.target.classList.contains('num')) e.target.value = raw(e.target.value) ? fmt(raw(e.target.value)) : ''; });
+
+function loginView(daftar) {
+  $('#root').innerHTML = `<form class="login brand">${brand(pub)}<h1>${daftar ? 'Daftar wali murid' : 'Masuk'}</h1>
+  ${daftar ? field('Nama wali','nama','','text','required') + field('No. HP','hp','','tel','required') : ''}
+  ${field('Username','username','','text','required')}${field('Password','password','','password','required')}
+  <button>${daftar ? 'Daftar' : 'Masuk'}</button><button type="button" class="alt">${daftar ? 'Sudah punya akun' : 'Daftar sebagai wali murid'}</button></form>`;
+  $('.alt').onclick = () => loginView(!daftar);
+  $('form').onsubmit = e => { e.preventDefault(); run(async () => {
+    const d = values(e.target);
+    if (daftar) { await api('daftar', d); say('Akun dibuat, silakan masuk'); return loginView(); }
+    token = (await api('login', d)).token; sessionStorage.setItem('goash', token); await load(); shell();
+  }, e.submitter); };
+}
+function logout() { token = S = null; sessionStorage.removeItem('goash'); if (watch != null) navigator.geolocation.clearWatch(watch); watch = null; loginView(); }
+async function load() { S = await api('data'); document.title = S.set.appName; track(); }
+
+function shell() {
+  $('#root').innerHTML = `<div id="app"><aside><div class="brand">${brand(S.set)}</div><p>${esc(S.me.nama)} (${S.me.role})</p><nav>${
+    S.menu.filter(m => m.aktif && m.roles.includes(S.me.role)).map(m => `<button data-p="${m.key}">${esc(m.label)}</button>`).join('')
+  }<button id="out">Keluar</button></nav></aside><main></main></div>`;
+  document.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { page = b.dataset.p; render(); });
+  $('#out').onclick = logout; render();
+}
+
+function table(list) {
+  if (!list.length) return '<div class="box">Belum ada order.</div>';
+  const r = S.me.role, kantor = r === 'admin' || r === 'cs';
+  const btn = (o, a, t, c = '') => `<button class="${c}" data-id="${esc(o.id)}" data-a="${a}">${t}</button>`;
+  return `<div class="box scroll"><table><tr><th>Order<th>Siswa<th>Rute<th>Jarak<th>Tarif<th>Driver<th>Status<th>Aksi</tr>${list.map(o => {
+    const open = o.status === 'Menunggu' || o.status === 'Ditugaskan';
+    let a = '';
+    if (kantor && open) a += `<select data-dr="${esc(o.id)}"><option value="">Pilih driver</option>${opts(S.drivers.map(d => [d.id,d.nama]), o.driverId)}</select>`;
+    if (r === 'driver') a += o.status === 'Menunggu' ? btn(o,'ambil','Ambil') : o.status === 'Ditugaskan' ? btn(o,'jalan','Mulai jalan') : '';
+    if (o.status === 'Jalan' && (kantor || r === 'driver')) a += btn(o,'selesai','Selesai');
+    if ((open && o.ortuId === S.me.id) || (kantor && !['Selesai','Batal'].includes(o.status))) a += btn(o,'batal','Batalkan','warn');
+    return `<tr><td>${esc(o.tanggal)}<br>${esc(o.jenis)}<td>${esc(o.siswa)}<br>${esc(o.ortu)} ${esc(o.hp)}<td>${esc(o.alamat)}<br><a target="_blank" rel="noopener" href="https://www.google.com/maps?q=${Number(o.lat)},${Number(o.lng)}">Buka lokasi</a><td>${fmt(o.km)} km<td>Rp ${fmt(o.tarif)}<td>${esc(o.driver || '-')}<td><span class="tag ${esc(o.status)}">${esc(o.status)}</span><td>${a}`;
+  }).join('')}</table></div>`;
+}
+function bindTable() {
+  const act = (data, el) => run(async () => { await api('status', data); await load(); render(); }, el);
+  document.querySelectorAll('[data-a]').forEach(b => b.onclick = () => {
+    if (b.dataset.a === 'batal' && b.textContent !== 'Yakin batal?') return b.textContent = 'Yakin batal?';
+    act({id:b.dataset.id, aksi:b.dataset.a}, b);
+  });
+  document.querySelectorAll('[data-dr]').forEach(s => s.onchange = () => s.value && act({id:s.dataset.dr, aksi:'tugaskan', driverId:s.value}, s));
+}
+function makeMap() {
+  map?.remove();
+  const sekolah = [+S.set.sekolahLat, +S.set.sekolahLng];
+  map = L.map('map').setView(sekolah, 13);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {attribution:'© OpenStreetMap'}).addTo(map);
+  L.circleMarker(sekolah, {color:'#14233b'}).addTo(map).bindTooltip('Sekolah', {permanent:true});
+  layer = L.layerGroup().addTo(map);
+}
+function drawDrivers() {
+  layer.clearLayers();
+  const jalan = S.orders.filter(o => o.status === 'Jalan');
+  jalan.forEach(o => {
+    L.circleMarker([+o.lat,+o.lng], {color:'#0f766e'}).addTo(layer).bindPopup('Rumah ' + esc(o.siswa));
+    if (o.dLat) L.circleMarker([+o.dLat,+o.dLng], {radius:11, color:'#14233b', fillColor:'#f5b301', fillOpacity:1}).addTo(layer)
+      .bindTooltip(`${esc(o.driver)} (${esc(o.siswa)}), ${esc(o.update)}`, {permanent:true});
+  });
+  $('#info').textContent = jalan.length ? `${jalan.length} perjalanan aktif. Diperbarui tiap 10 detik.` : 'Belum ada driver yang sedang jalan.';
+}
+function track() {
+  const active = S.me.role === 'driver' && S.orders.some(o => o.status === 'Jalan' && o.driverId === S.me.id);
+  if (active && watch == null) watch = navigator.geolocation.watchPosition(p => {
+    if (Date.now() - lastSent < 10000) return;
+    lastSent = Date.now();
+    S.orders.filter(o => o.status === 'Jalan' && o.driverId === S.me.id)
+      .forEach(o => api('loc', {id:o.id, lat:p.coords.latitude, lng:p.coords.longitude}).catch(e => say(e.message)));
+  }, () => say('Aktifkan izin lokasi agar perjalanan terlihat'), {enableHighAccuracy:true});
+  if (!active && watch != null) { navigator.geolocation.clearWatch(watch); watch = null; }
+}
+
+const views = {
+  dashboard() {
+    const n = s => S.orders.filter(o => o.status === s).length;
+    const omzet = S.orders.filter(o => o.status === 'Selesai').reduce((t,o) => t + +o.tarif, 0);
+    return `<div class="grid">${[['Menunggu',n('Menunggu')],['Dalam perjalanan',n('Jalan')],['Selesai',n('Selesai')],['Nilai order selesai','Rp ' + fmt(omzet)]]
+      .map(([t,v]) => `<div class="box stat">${t}<b>${typeof v === 'number' ? fmt(v) : v}</b></div>`).join('')}</div>
+      <div class="box">Order Berangkat ditutup pukul ${esc(S.set.batasBerangkat)}, Pulang pukul ${esc(S.set.batasPulang)} WIB.</div>`;
+  },
+  order() {
+    const d = new Date(Date.now() + 25200000).toISOString().slice(0,10);
+    return `<form class="box" id="f"><div class="grid"><label>Jenis<select name="jenis"><option value="Berangkat">Berangkat (rumah ke sekolah)</option><option value="Pulang">Pulang (sekolah ke rumah)</option></select></label>
+    ${field('Tanggal','tanggal',d,'date',`min="${d}" required`)}${field('Nama siswa','siswa','','text','required')}${field('Alamat rumah','alamat','','text','required')}</div>
+    <p>Ketuk peta untuk menandai rumah, atau <button type="button" class="alt" id="gps">pakai lokasi saya</button></p><div id="map"></div>
+    <p id="fare"></p><button type="button" class="alt" id="cek">Cek tarif</button> <button>Pesan driver</button></form>`;
+  },
+  orders: () => table(S.orders),
+  map: () => '<div class="box"><div id="map"></div><div id="info"></div></div>',
+  users: () => `<form class="box grid" id="f"><input type="hidden" name="id">${field('Nama','nama')}${field('Username','username')}${field('No. HP','hp','','tel')}${field('Password (kosongkan jika tetap)','password','','password')}
+    <label>Peran<select name="role">${opts((S.me.role === 'admin' ? ['pelanggan','driver','cs','staf','admin'] : ['pelanggan','driver']).map(r => [r,r]))}</select></label>
+    <label>Status<select name="aktif">${opts([['1','Aktif'],['0','Nonaktif']])}</select></label><button>Simpan pengguna</button></form>
+    <div class="box scroll"><table><tr><th>Nama<th>Username<th>Peran<th>HP<th>Status<th></tr>${S.users.map((u,i) => `<tr><td>${esc(u.nama)}<td>${esc(u.username)}<td>${esc(u.role)}<td>${esc(u.hp)}<td>${u.aktif === '1' ? 'Aktif' : 'Nonaktif'}<td><button data-u="${i}">Ubah</button>`).join('')}</table></div>`,
+  tarif: () => `<form class="box" id="f">${field('Km awal (jarak dasar)','kmAwal',S.set.kmAwal,'number','min="0" step="0.1" required')}${money('Tarif km awal (Rp)','tarifAwal',S.set.tarifAwal)}${money('Tarif tiap km berikutnya (Rp)','tarifLanjut',S.set.tarifLanjut)}<button>Simpan tarif</button></form>`,
+  settings: () => `<form class="box" id="f">${field('Nama aplikasi','appName',S.set.appName)}${field('Nama lembaga','lembaga',S.set.lembaga)}<label>Logo<input type="file" id="logo" accept="image/*"></label>
+    ${field('Latitude sekolah','sekolahLat',S.set.sekolahLat,'number','step="any" required')}${field('Longitude sekolah','sekolahLng',S.set.sekolahLng,'number','step="any" required')}
+    ${field('Batas order Berangkat','batasBerangkat',S.set.batasBerangkat,'time','required')}${field('Batas order Pulang','batasPulang',S.set.batasPulang,'time','required')}<button>Simpan pengaturan</button></form>`,
+  akses: () => `<form id="f"><div class="box scroll"><table><tr><th>Nama menu<th>Aktif${['admin','cs','staf','driver','pelanggan'].map(r => `<th>${r}`).join('')}</tr>${S.menu.map(m => `<tr data-k="${m.key}"><td><input class="lbl" value="${esc(m.label)}" aria-label="Nama menu"><td><input type="checkbox" class="on" ${m.aktif ? 'checked' : ''}>${['admin','cs','staf','driver','pelanggan'].map(r => `<td><input type="checkbox" value="${r}" aria-label="${r}" ${m.roles.includes(r) ? 'checked' : ''}>`).join('')}`).join('')}</table></div><button>Simpan hak akses</button></form>`
+};
+
+function render() {
+  if (!views[page] || !S.menu.some(m => m.key === page && m.aktif && m.roles.includes(S.me.role))) page = 'dashboard';
+  map?.remove(); map = null;
+  $('main').innerHTML = `<h1>${esc(S.menu.find(m => m.key === page)?.label)}</h1>` + views[page]();
+  document.querySelectorAll('[data-p]').forEach(b => b.className = b.dataset.p === page ? 'on' : '');
+  bindTable();
+  if (page === 'map') { makeMap(); drawDrivers(); }
+  if (page === 'order') bindOrder();
+  document.querySelectorAll('[data-u]').forEach(b => b.onclick = () => {
+    const u = S.users[b.dataset.u];
+    ['id','nama','username','hp','role','aktif'].forEach(k => $('#f').elements[k].value = u[k]);
+    scrollTo(0,0);
+  });
+  if ($('#logo')) { logo = undefined; $('#logo').onchange = e => run(async () => {
+    const img = await createImageBitmap(e.target.files[0]), k = Math.min(1, 128 / Math.max(img.width, img.height));
+    const c = Object.assign(document.createElement('canvas'), {width:img.width*k, height:img.height*k});
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); logo = c.toDataURL('image/png');
+  }); }
+  const action = {users:'userSave', tarif:'tarif', settings:'settings', akses:'menu'}[page];
+  if (action) $('#f').onsubmit = e => { e.preventDefault(); run(async () => {
+    const d = page === 'akses' ? {menu:[...document.querySelectorAll('[data-k]')].map(tr => ({key:tr.dataset.k, label:tr.querySelector('.lbl').value,
+      aktif:tr.querySelector('.on').checked, roles:[...tr.querySelectorAll('[value]:checked[type=checkbox]')].map(x => x.value)}))} : values(e.target);
+    if (page === 'settings' && logo) d.logo = logo;
+    await api(action, d); await load(); shell(); say('Tersimpan');
+  }, e.submitter); };
+}
+function bindOrder() {
+  const f = $('#f'); let pin; point = quoted = null; makeMap();
+  const reset = () => { quoted = null; $('#fare').textContent = ''; };
+  const set = p => { point = {lat:p.lat, lng:p.lng}; pin?.remove(); pin = L.circleMarker(p, {color:'#b42318', radius:10}).addTo(map); reset(); };
+  map.on('click', e => set(e.latlng));
+  f.elements.jenis.onchange = reset;
+  $('#gps').onclick = () => navigator.geolocation.getCurrentPosition(p => { const at = {lat:p.coords.latitude, lng:p.coords.longitude}; set(at); map.setView(at, 16); }, () => say('Lokasi tidak bisa dibaca, ketuk peta saja'));
+  const quote = async () => {
+    if (!point) throw Error('Tandai rumah di peta');
+    quoted = await api('quote', {...values(f), ...point});
+    $('#fare').innerHTML = `<b>${fmt(quoted.km)} km, tarif Rp ${fmt(quoted.tarif)}</b>`;
+  };
+  $('#cek').onclick = e => run(quote, e.target);
+  f.onsubmit = e => { e.preventDefault(); run(async () => {
+    if (!quoted) return quote(); // tampilkan tarif dulu, klik lagi untuk memesan
+    await api('order', {...values(f), ...point}); await load(); page = 'orders'; render(); say('Order terkirim');
+  }, e.submitter); };
+}
+
+let busy;
+setInterval(async () => {
+  if (!S || busy) return;
+  busy = true;
+  try {
+    await load();
+    if (page === 'map' && map) drawDrivers();
+    else if (['orders','dashboard'].includes(page) && document.activeElement.tagName !== 'SELECT' && !document.body.textContent.includes('Yakin batal?')) render();
+  } catch (e) {}
+  busy = false;
+}, 10000);
+
+(async () => {
+  try { pub = await api('public'); } catch (e) { say('API belum tersambung, periksa konstanta API'); }
+  if (token) try { await load(); return shell(); } catch (e) {}
+  loginView();
+})();
+</script>
+</body>
+</html>
