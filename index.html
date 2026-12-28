@@ -171,7 +171,7 @@ function loginView(daftar) {
         dd.hidden = false; dd.textContent = 'Mencari...';
         try { hit = await api('cariSiswa', {nama}); } catch (err) { pesan = 'Pencarian gagal: ' + err.message; }
         if (e.target.value.trim() !== nama) return;
-        dd.innerHTML = hit.map(x => `<button type="button" class="alt" data-id="${esc(x.id)}" data-nama="${esc(x.nama)}" data-kelas="${esc(x.kelas)}">${esc(x.nama)}, kelas ${esc(x.kelas)}</button>`).join('') || esc(pesan);
+        dd.innerHTML = hit.map(x => `<button type="button" class="alt" data-id="${esc(x.id)}" data-nama="${esc(x.nama)}" data-kelas="${esc(x.kelas)}" ${x.terhubung ? 'disabled' : ''}>${esc(x.nama)}, kelas ${esc(x.kelas)}${x.terhubung ? ' (sudah ada wali, hubungi sekolah)' : ''}</button>`).join('') || esc(pesan);
       }, 400);
     };
     $('#kids').onclick = e => {
@@ -255,9 +255,9 @@ function bindTable() {
   });
   document.querySelectorAll('[data-dr]').forEach(s => s.onchange = () => s.value && act({id:s.dataset.dr, aksi:'tugaskan', driverId:s.value}, s));
 }
-function makeMap() {
+function makeMap(c = S.set) {
   map?.remove();
-  const sekolah = [+S.set.sekolahLat, +S.set.sekolahLng];
+  const sekolah = [+c.sekolahLat || -6.2615, +c.sekolahLng || 107.1528];
   map = L.map('map').setView(sekolah, 13);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {attribution:'© OpenStreetMap'}).addTo(map);
   L.circleMarker(sekolah, {color:'#14233b'}).addTo(map).bindTooltip('Sekolah', {permanent:true});
